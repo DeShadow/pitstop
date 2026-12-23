@@ -1,0 +1,25 @@
+name: PitStop Codex credits macOS CI
+on:
+  push:
+    branches: ["ci/pitstop-credits-3f0fcdb"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      CANDIDATE: 3f0fcdbd8e227658488904d778f437e48ba04ecd
+    steps:
+      - name: Fetch and verify the exact candidate
+        run: |
+          git init source
+          git -C source fetch --depth=1 https://github.com/DeShadow/pitstop.git "$CANDIDATE"
+          git -C source checkout --detach FETCH_HEAD
+          test "$(git -C source rev-parse HEAD)" = "$CANDIDATE"
+      - name: Run tests
+        working-directory: source
+        run: swift test
+      - name: Build release
+        working-directory: source
+        run: swift build -c release
