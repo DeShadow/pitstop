@@ -6,8 +6,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-26
-    timeout-minutes: 15
+    runs-on: macos-26-intel
+    timeout-minutes: 25
     env:
       CANDIDATE: 3f0fcdbd8e227658488904d778f437e48ba04ecd
     steps:
