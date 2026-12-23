@@ -1256,7 +1256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 .init(label: $0.label, utilization: $0.usedPercent,
                       resetText: Format.compactReset($0.resetsAt))
             }
-            if let cu { resetCreditLines = Format.resetCreditLines(cu.resetCredits) }
+            if let cu { resetCreditLines = Format.codexCreditLines(cu) }
             dataDate = cu?.fetchedAt
         } else {
             let report = usage[key]

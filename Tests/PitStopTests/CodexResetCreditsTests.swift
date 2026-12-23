@@ -12,7 +12,7 @@ final class CodexResetCreditsTests: XCTestCase {
             nil,
         ])
 
-        let lines = Format.resetCreditLines(credits)
+        let lines = Format.codexCreditLines(usage)
         XCTAssertEqual(lines.count, 4)
         XCTAssertEqual(lines[0], "3 resets")
         XCTAssertTrue(lines[1].hasPrefix("• Expires "))
@@ -23,16 +23,47 @@ final class CodexResetCreditsTests: XCTestCase {
     func testDetailsFailurePreservesQuotaAndResetCount() async throws {
         let usage = try await fetchUsage(account: "throttled")
         XCTAssertEqual(usage.windows.first?.usedPercent, 25)
-        XCTAssertEqual(Format.resetCreditLines(usage.resetCredits), [
+        XCTAssertEqual(Format.codexCreditLines(usage), [
             "2 resets", "• Expiry unavailable", "• Expiry unavailable",
         ])
     }
 
     func testDistinguishesZeroFromUnknownCount() async throws {
         let zero = try await fetchUsage(account: "zero")
-        XCTAssertEqual(Format.resetCreditLines(zero.resetCredits), ["0 resets"])
+        XCTAssertEqual(Format.codexCreditLines(zero), ["0 resets"])
         let unknown = try await fetchUsage(account: "unknown")
-        XCTAssertEqual(Format.resetCreditLines(unknown.resetCredits), ["Reset count unavailable"])
+        XCTAssertEqual(Format.codexCreditLines(unknown), ["Reset count unavailable"])
+    }
+
+    func testBalanceSurvivesResetDetailsAndCache() async throws {
+        let usage = try await fetchUsage(account: "funded")
+        let cached = try JSONDecoder().decode(Codex.Usage.self, from: JSONEncoder().encode(usage))
+        XCTAssertEqual(cached.creditBalance, Decimal(string: "12345.6789"))
+        let amount = (Decimal(1234568) / 100).formatted()
+        XCTAssertEqual(Format.codexCreditLines(cached), [
+            "\(amount) credits · 1 reset", "• No expiration",
+        ])
+    }
+
+    func testBalanceIsIndependentOfResetAvailability() throws {
+        let zero = try Codex.parseUsage(Data(#"{"credits":{"has_credits":false,"balance":"0.00"}}"#.utf8))
+        XCTAssertEqual(Format.codexCreditLines(zero), ["0 credits · Reset count unavailable"])
+        let tiny = try Codex.parseUsage(Data(#"{"credits":{"balance":"0.0001"}}"#.utf8))
+        let minimum = (Decimal(1) / 100).formatted()
+        XCTAssertEqual(Format.codexCreditLines(tiny), ["<\(minimum) credits · Reset count unavailable"])
+        let one = try Codex.parseUsage(Data(#"{"credits":{"balance":"1.00"}}"#.utf8))
+        XCTAssertEqual(Format.codexCreditLines(one), ["1 credit · Reset count unavailable"])
+    }
+
+    func testUnavailableBalanceKeepsResetLinesAndOldCacheReadable() throws {
+        for raw in [#"{"unlimited":true,"balance":"0"}"#, #"{"balance":null}"#,
+                    #"{"balance":"1.0x"}"#, #"{"balance":"-1"}"#] {
+            let data = Data(#"{"credits":\#(raw),"rate_limit_reset_credits":{"available_count":1}}"#.utf8)
+            let usage = try Codex.parseUsage(data)
+            XCTAssertEqual(Format.codexCreditLines(usage), ["1 reset", "• Expiry unavailable"])
+        }
+        let old = try JSONDecoder().decode(Codex.Usage.self, from: Data(#"{"windows":[],"fetchedAt":0}"#.utf8))
+        XCTAssertNil(old.creditBalance)
     }
 
     private func fetchUsage(account: String) async throws -> Codex.Usage {
@@ -62,6 +93,15 @@ private final class ResetCreditsStub: URLProtocol {
         let status: Int
         let body: String
         switch (url.path, account) {
+        case ("/backend-api/codex/usage", "funded"):
+            status = 200
+            body = """
+                {"credits":{"has_credits":true,"unlimited":false,"balance":"12345.6789000000"},
+                 "rate_limit_reset_credits":{"available_count":1}}
+                """
+        case ("/backend-api/wham/rate-limit-reset-credits", "funded"):
+            status = 200
+            body = #"{"available_count":1,"credits":[{"status":"available","expires_at":null}]}"#
         case ("/backend-api/codex/usage", _):
             let counts = ["saved": 3, "throttled": 2, "zero": 0]
             let summary = counts[account].map {

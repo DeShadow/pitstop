@@ -47,6 +47,7 @@ enum Codex {
         var fetchedAt = Date()
         var idlePeriodSeconds: Int? = nil
         var resetCredits: ResetCredits? = nil
+        var creditBalance: Decimal? = nil
         var maxUtilization: Double { windows.map(\.usedPercent).max() ?? 0 }
 
         /// Auto-switch's filtered view. Codex windows are account-wide
@@ -344,7 +345,16 @@ enum Codex {
             }
         }
         return Usage(windows: windows, idlePeriodSeconds: idlePeriodSeconds,
-                     resetCredits: parseResetCredits(root["rate_limit_reset_credits"]))
+                     resetCredits: parseResetCredits(root["rate_limit_reset_credits"]),
+                     creditBalance: parseCreditBalance(root["credits"]))
+    }
+
+    private static func parseCreditBalance(_ raw: Any?) -> Decimal? {
+        guard let credits = raw as? [String: Any],
+              credits["unlimited"] as? Bool != true,
+              let balance = credits["balance"] as? String,
+              balance.wholeMatch(of: #/[0-9]+(?:\.[0-9]+)?/#) != nil else { return nil }
+        return Decimal(string: balance, locale: Locale(identifier: "en_US_POSIX"))
     }
 
     private static func parseResetCredits(_ raw: Any?) -> ResetCredits? {

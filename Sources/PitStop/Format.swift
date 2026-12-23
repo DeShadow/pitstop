@@ -35,11 +35,17 @@ enum Format {
         return "resets \(stamp) (\(relative(date.timeIntervalSinceNow)))"
     }
 
-    static func resetCreditLines(_ credits: Codex.ResetCredits?) -> [String] {
-        guard let credits else { return ["Reset count unavailable"] }
+    static func codexCreditLines(_ usage: Codex.Usage) -> [String] {
+        let prefix = usage.creditBalance.map { balance in
+            let minimum = Decimal(1) / 100
+            if balance > 0, balance < minimum { return "<\(minimum.formatted()) credits · " }
+            let amount = balance.formatted(.number.precision(.fractionLength(0...2)))
+            return "\(amount) \(amount == 1.formatted() ? "credit" : "credits") · "
+        } ?? ""
+        guard let credits = usage.resetCredits else { return [prefix + "Reset count unavailable"] }
         let count = credits.availableCount
         let summary = count == 1 ? "1 reset" : "\(count) resets"
-        return [summary] + (0..<count).map { index in
+        return [prefix + summary] + (0..<count).map { index in
             if index >= credits.expirations.count {
                 return "• Expiry unavailable"
             }

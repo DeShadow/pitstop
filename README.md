@@ -36,7 +36,10 @@ What shows up where:
   `~/.codex/auth.json` (shared by the Codex CLI and the Codex app), which
   PitStop snapshots per account and swaps the same way it swaps the Claude
   Code credential. Each plan's rate-limit windows render as bars just like
-  Claude's 5-hour and weekly limits.
+  Claude's 5-hour and weekly limits. Below the bars, PitStop shows the credit
+  balance alongside the reset count, with each reset's expiration underneath.
+  The balance comes from the same usage request and stays hidden when Codex
+  doesn't report a finite balance.
 - **Google Gemini** accounts are switchable as well. The `gemini` CLI and the
   Antigravity editor authenticate the same Google account, so they merge into
   one row — tagged **CLI**, **Antigravity**, or **CLI · Antigravity** — with a
